@@ -1,8 +1,8 @@
 #include <iomanip>
 #include <iostream>
 #include <stdint.h>
-#include <string>
 #include <stdlib.h>
+#include <string>
 #include <sys/resource.h>
 #include <sys/time.h>
 #include <thread>
@@ -49,7 +49,11 @@ static inline void test(unsigned n)
     get_usage(start);
 
     size_t total_capacity = num_threads * n * sizeof(Node);
+#ifndef BAD_POOL
     p = new PoolWithMutex<Node>(total_capacity);
+#else
+    p = new PoolWithMutex<Node>(total_capacity / 1.5);
+#endif
 
     vector<thread> threads;
     threads.reserve(num_threads);

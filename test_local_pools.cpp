@@ -64,7 +64,11 @@ static inline void test(unsigned n)
         threads.emplace_back(
             [&](int n)
             {
+#ifndef BAD_POOL
                 const auto p = new Pool<Node>(n * sizeof(Node));
+#else
+                const auto p = new Pool<Node>(n * sizeof(Node) / 1.5);
+#endif
                 auto l = create_list(n, p);
                 // cout << sum_list(l) << "\n";
 #ifdef CLEAN_POOLS

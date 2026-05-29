@@ -49,7 +49,11 @@ static inline void test(unsigned n)
     get_usage(start);
 
     size_t total_capacity = num_threads * n * sizeof(Node);
+#ifndef BAD_POOL
     p = new LockFreePool<Node>(total_capacity);
+#else
+    p = new LockFreePool<Node>(total_capacity / 1.5);
+#endif
 
     vector<thread> threads;
     for (auto i = 0; i < num_threads; i++)

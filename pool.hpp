@@ -159,44 +159,41 @@ struct SigsegvInstaller
 
 inline SigsegvInstaller sigsegv_installer;
 
-inline size_t align_to_page_size(const size_t x, size_t page_size) { return (x + page_size - 1) & ~(page_size - 1); }
+const size_t page_size = sysconf(_SC_PAGESIZE);
+inline size_t align_to_page_size(const size_t x) { return (x + page_size - 1) & ~(page_size - 1); }
 
 template <class T>
 class Pool
 {
 protected:
-    char* start_addr;
+    const size_t pool_size;
+    char* const start_addr;
     char* last_addr;
-    size_t pool_size;
-    size_t guard_size;
-    int pool_id;
+    const int pool_id;
 
-public:
-    Pool(size_t capacity)
+    static char* alloc_pool_memory(const size_t pool_size)
     {
-        size_t page_size = sysconf(_SC_PAGESIZE);
-#ifdef BAD_POOL
-        capacity /= 1.5;
-#endif
-        guard_size = align_to_page_size(sizeof(T), page_size);
-        size_t real_capacity = align_to_page_size(capacity, page_size);
-        pool_size = real_capacity + guard_size;
-
-        start_addr =
+        const auto addr =
             static_cast<char*>(mmap(nullptr, pool_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0));
-        if (start_addr == MAP_FAILED)
+        if (addr == MAP_FAILED)
         {
             perror("mmap failed");
             exit(EXIT_FAILURE);
         }
-        if (mprotect(start_addr, guard_size, PROT_NONE) == -1)
+        if (mprotect(addr, align_to_page_size(sizeof(T)), PROT_NONE) == -1)
         {
             perror("mprotect failed");
             exit(EXIT_FAILURE);
         }
+        return addr;
+    }
 
-        pool_id = registry.register_pool(start_addr, start_addr + guard_size);
-        last_addr = start_addr + pool_size;
+public:
+    Pool(size_t capacity) :
+        pool_size(align_to_page_size(capacity) + align_to_page_size(sizeof(T))),
+        start_addr(alloc_pool_memory(pool_size)), last_addr(start_addr + pool_size),
+        pool_id(registry.register_pool(start_addr, last_addr))
+    {
     }
     ~Pool()
     {
