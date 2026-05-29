@@ -2,6 +2,7 @@
 #define POOL_HPP
 
 #include <atomic>
+#include <bit>
 #include <cassert>
 #include <csignal>
 #include <cstdlib>
@@ -158,6 +159,8 @@ struct SigsegvInstaller
 
 inline SigsegvInstaller sigsegv_installer;
 
+inline size_t align_to_page_size(const size_t x, size_t page_size) { return (x + page_size - 1) & ~(page_size - 1); }
+
 template <class T>
 class Pool
 {
@@ -175,8 +178,8 @@ public:
 #ifdef BAD_POOL
         capacity /= 1.5;
 #endif
-        guard_size = (sizeof(T) + page_size - 1) / page_size * page_size;
-        size_t real_capacity = (capacity + page_size - 1) / page_size * page_size;
+        guard_size = align_to_page_size(sizeof(T), page_size);
+        size_t real_capacity = align_to_page_size(capacity, page_size);
         pool_size = real_capacity + guard_size;
 
         start_addr =
