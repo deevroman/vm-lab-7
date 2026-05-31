@@ -14,6 +14,13 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#define runtime_assert(x, msg)                                                                                         \
+    if (!(x))                                                                                                          \
+    {                                                                                                                  \
+        fprintf(stderr, msg);                                                                                          \
+        exit(EXIT_FAILURE);                                                                                            \
+    }
+
 constexpr int kMaxPools = 16;
 
 struct PoolEntry
@@ -39,7 +46,7 @@ public:
                 return i;
             }
         }
-        assert(false && "Too many pools registered");
+        runtime_assert(false, "Too many pools registered");
     }
 
     void unregister_pool(int id)
@@ -71,7 +78,6 @@ public:
 inline PoolRegistry registry;
 inline struct sigaction prev_sigsegv_action = {};
 inline struct sigaction prev_sigbus_action = {};
-inline volatile sig_atomic_t overflow_reported = 0;
 
 inline void forward_signal(int sig, siginfo_t* info, void* ucontext)
 {
@@ -106,11 +112,6 @@ inline void overflow_signal_handler(int sig, siginfo_t* info, void* ucontext)
 
     if (pool_id != -1)
     {
-        if (__sync_lock_test_and_set(&overflow_reported, 1) != 0)
-        {
-            _exit(EXIT_FAILURE);
-        }
-
         char msg[64];
         char* out = msg;
         constexpr char prefix[] = "Pool overflow detected in pool ";
@@ -152,8 +153,8 @@ struct SigsegvInstaller
         sigemptyset(&action.sa_mask);
         int segv_rc = sigaction(SIGSEGV, &action, &prev_sigsegv_action);
         int bus_rc = sigaction(SIGBUS, &action, &prev_sigbus_action);
-        assert(segv_rc == 0 && "Cannot install SIGSEGV handler");
-        assert(bus_rc == 0 && "Cannot install SIGBUS handler");
+        runtime_assert(segv_rc == 0, "Cannot install SIGSEGV handler");
+        runtime_assert(bus_rc == 0, "Cannot install SIGBUS handler");
     }
 };
 
